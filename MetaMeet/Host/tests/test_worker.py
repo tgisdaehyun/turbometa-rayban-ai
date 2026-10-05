@@ -3,11 +3,12 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, Mock
+from types import SimpleNamespace
 import wave
 from test_receiver import fixture, encode
 from receiver import Store
-from worker import Worker, ready, fingerprint, merge, paragraphs
+from worker import Worker, ready, fingerprint, merge, paragraphs, translation_instruction
 
 class WorkerTests(unittest.TestCase):
     def setUp(self):
@@ -15,6 +16,44 @@ class WorkerTests(unittest.TestCase):
         self.p = fixture(); Store(self.root).accept(*encode(self.p)); self.folder = self.root/self.p['meeting']['id']
         self.state = json.loads((self.folder/'receipt.json').read_text())
     def tearDown(self): self.tmp.cleanup()
+    def test_language_changes_invalidate_asr_cache_but_legacy_null_does_not(self):
+        other = copy.deepcopy(self.state)
+        other['meeting']['sourceLanguage'] = None
+        self.assertEqual(fingerprint(other), fingerprint(self.state))
+        other['meeting']['sourceLanguage'] = 'fr-CA'
+        self.assertNotEqual(fingerprint(other), fingerprint(self.state))
+        french = fingerprint(other)
+        other['meeting']['sourceLanguage'] = 'auto'
+        self.assertNotEqual(french, fingerprint(other))
+    def test_whisper_gets_base_language_and_no_hallucination_prompt(self):
+        worker = Worker({})
+        worker.model = Mock()
+        worker.model.transcribe.return_value = ([], SimpleNamespace(language='fr', duration=1))
+        for source, expected in [('fr-CA', 'fr'), ('zh', 'zh'), ('auto', None), (None, None)]:
+            result = worker.transcribe(self.root/'audio.wav', source)
+            args = worker.model.transcribe.call_args.kwargs
+            self.assertEqual(args['language'], expected)
+            self.assertEqual(args['multilingual'], expected is None)
+            self.assertIsNone(args['initial_prompt'])
+            self.assertEqual(result['sourceLanguage'], source)
+        self.assertIn('Quebec French', translation_instruction('fr-CA'))
+        self.assertNotIn('Quebec French', translation_instruction('zh'))
+    def test_quebec_language_reaches_asr_translation_and_reading(self):
+        self.p['revision'] += 1
+        self.p['meeting']['sourceLanguage'] = 'fr-CA'
+        Store(self.root).accept(*encode(self.p))
+        (self.root/'key').write_text('test-key')
+        worker = Worker({'root': str(self.root), 'translation_key_file': str(self.root/'key')})
+        result = {'segments': [{'start': 0, 'end': 1, 'text': 'Ça marche pas.', 'review_needed': False}], 'duration': 1}
+        with patch.object(worker, 'transcribe', return_value=result) as asr, patch('worker.translate_group', return_value={0: '작동하지 않아요.'}) as translate:
+            self.assertTrue(worker.process(self.folder))
+            self.assertEqual(asr.call_args.args[1], 'fr-CA')
+            self.assertEqual(translate.call_args.args[2], 'fr-CA')
+        output = next((self.folder/'processed').iterdir())
+        text = (output/'원문과_한국어.md').read_text()
+        self.assertIn('퀘벡 프랑스어', text)
+        self.assertIn('Ça marche pas.', text)
+        self.assertIn('작동하지 않아요.', text)
     def test_waits_for_all_audio_and_meeting_end(self):
         self.assertTrue(ready(self.state))
         missing = copy.deepcopy(self.state); missing['received'] = {}; self.assertFalse(ready(missing))

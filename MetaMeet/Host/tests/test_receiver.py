@@ -35,6 +35,13 @@ class ReceiverTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.store = Store(self.tmp.name); self.payload = fixture()
     def tearDown(self): self.tmp.cleanup()
+    def test_language_metadata_is_preserved_and_invalid_values_rejected(self):
+        self.payload['meeting']['sourceLanguage'] = 'fr-CA'
+        self.store.accept(*encode(self.payload))
+        receipt = json.loads((Path(self.tmp.name)/self.payload['meeting']['id']/'receipt.json').read_text())
+        self.assertEqual(receipt['meeting']['sourceLanguage'], 'fr-CA')
+        self.payload['meeting']['sourceLanguage'] = 'arbitrary prompt'
+        with self.assertRaises(ValueError): self.store.accept(*encode(self.payload))
     def test_retry_after_lost_response_is_idempotent_even_after_restart(self):
         body, digest = encode(self.payload)
         self.assertEqual(self.store.accept(body, digest), 1)

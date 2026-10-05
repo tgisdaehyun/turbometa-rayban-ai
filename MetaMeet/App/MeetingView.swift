@@ -116,7 +116,7 @@ struct MeetingView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
                     HStack {
-                        Text(viewMode == "korean" ? "한국어 크게 보기" : "중국어 원문 · 한국어 번역").font(.caption).foregroundStyle(.secondary)
+                        Text(viewMode == "korean" ? "\(meeting.language.title) · 한국어 크게 보기" : "\(meeting.language.title) · 원문 + 한국어 번역").font(.caption).foregroundStyle(.secondary)
                         Spacer()
                         if !follow { Button("최신으로") { follow = true; withAnimation { proxy.scrollTo("end", anchor: .bottom) } }.font(.caption) }
                     }
@@ -161,7 +161,7 @@ struct MeetingView: View {
                 }.font(.system(size: 18, weight: .semibold)).frame(maxWidth: .infinity).frame(height: 58)
                     .foregroundStyle(.black).background(.white, in: RoundedRectangle(cornerRadius: 14))
             }.disabled(store.starting || meta.streamStarting || store.isPreview).accessibilityIdentifier("recordButton")
-            Text(store.activeID != nil ? "음성은 iPhone에 저장 · 번역은 순서대로 표시" : "중국어 원문과 한국어 번역을 함께 보관합니다")
+            Text(store.activeID != nil ? "음성은 iPhone에 저장 · 번역은 순서대로 표시" : "발화 원문과 한국어 번역을 함께 보관합니다")
                 .font(.caption2).foregroundStyle(.secondary)
         }.padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 14).background(.black)
     }

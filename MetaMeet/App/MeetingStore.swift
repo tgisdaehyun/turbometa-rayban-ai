@@ -37,9 +37,13 @@ final class MeetingStore: ObservableObject {
         do { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
         catch { self.error = "회의 저장 공간을 준비하지 못했습니다: \(error.localizedDescription)" }
         if preview {
-            var meeting = Meeting(title: "중국 기술팀 회의 · 미리보기")
+            let language = MeetingLanguage.resolve(UserDefaults.standard.string(forKey: "meetingLanguage"))
+            var meeting = Meeting(title: "\(language.title) 회의 · 미리보기", language: language)
             var chunk = AudioChunk(id: 0, filename: "preview.wav", start: 0, duration: 15, state: .complete)
             chunk.utterances = [Utterance(start: 1, end: 5, speaker: "화자 A", original: "我们先确认一下 CAN 报文的周期。", korean: "먼저 CAN 메시지의 전송 주기를 확인하겠습니다."), Utterance(start: 7, end: 12, speaker: "화자 B", original: "这个信号每一百毫秒发送一次。", korean: "이 신호는 100밀리초마다 한 번 전송됩니다.")]
+            if language == .quebecFrench {
+                chunk.utterances = [Utterance(start: 1, end: 5, speaker: "화자 A", original: "Ça marche pas, le firmware est déjà à jour.", korean: "작동하지 않아요. 펌웨어는 이미 최신이에요."), Utterance(start: 7, end: 12, speaker: "화자 B", original: "On va vérifier ça tantôt, après le meeting.", korean: "회의가 끝나고 이따가 확인해 볼게요.")]
+            }
             meeting.chunks = [chunk]; meeting.ended = Date(); meetings = [meeting]; selectedID = meeting.id
             inputName = "Ray-Ban Meta · 미리보기"; bluetooth = true
         } else {
@@ -112,7 +116,7 @@ final class MeetingStore: ObservableObject {
         starting = true; defer { starting = false }
         guard await AudioCapture.permission() else { error = "iPhone 설정에서 MetaMeet의 마이크 사용을 허용해 주세요."; return }
         let formatter = DateFormatter(); formatter.dateFormat = "M월 d일 HH:mm 회의"
-        let meeting = Meeting(title: formatter.string(from: Date()))
+        let meeting = Meeting(title: formatter.string(from: Date()), language: MeetingLanguage.resolve(UserDefaults.standard.string(forKey: "meetingLanguage")))
         do {
             try FileManager.default.createDirectory(at: folder(meeting.id), withIntermediateDirectories: true)
             try write(meeting)
@@ -196,7 +200,7 @@ final class MeetingStore: ObservableObject {
                     var result: [Utterance] = []
                     for attempt in 0..<3 {
                         do {
-                            result = try await GeminiClient().transcribe(audio: audio, duration: chunk.duration, model: UserDefaults.standard.string(forKey: "geminiModel") ?? GeminiModels.defaultModel, key: key, glossary: "")
+                            result = try await GeminiClient().transcribe(audio: audio, duration: chunk.duration, model: UserDefaults.standard.string(forKey: "geminiModel") ?? GeminiModels.defaultModel, key: key, glossary: "", language: meeting.language)
                             break
                         } catch let failure as GeminiFailure where failure.retryable && attempt < 2 {
                             try await Task.sleep(nanoseconds: UInt64(2 << attempt) * 1_000_000_000)

@@ -6,6 +6,7 @@ struct SettingsView: View {
     @EnvironmentObject private var meta: MetaConnection
     @Environment(\.dismiss) private var dismiss
     @AppStorage("transcriptionPace") private var transcriptionPace = "slow"
+    @AppStorage("meetingLanguage") private var meetingLanguage = MeetingLanguage.mandarin.rawValue
     @AppStorage("hostSyncEnabled") private var hostSyncEnabled = false
     @AppStorage("hostURL") private var hostURL = "https://100.126.27.18:8766"
     @State private var hostToken = ""
@@ -30,6 +31,14 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    Picker("회의 언어", selection: $meetingLanguage) {
+                        ForEach(MeetingLanguage.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+                    }.disabled(store.activeID != nil || store.starting)
+                        .accessibilityIdentifier("meetingLanguage")
+                } header: { Text("전사 언어") } footer: {
+                    Text("새 회의부터 적용되며 원문과 한국어 번역을 보관합니다. 퀘벡 프랑스어는 지역 표현과 영어가 섞인 발화를 고려합니다. 여러 언어가 번갈아 나오는 회의는 자동 감지를 선택하세요.")
+                }
+                Section {
                     Picker("표시 방식", selection: $viewMode) {
                         Text("한국어 크게").tag("korean")
                         Text("원문 + 번역").tag("bilingual")
@@ -38,7 +47,7 @@ struct SettingsView: View {
                     Slider(value: $fontSize, in: 24...44, step: 2).accessibilityLabel("한국어 글자 크기")
                     Text("신호는 100밀리초마다 전송됩니다.").font(.system(size: CGFloat(fontSize))).padding(.vertical, 12)
                     Toggle("녹음 중 화면 켜 두기", isOn: $keepAwake)
-                } header: { Text("화면") } footer: { Text("한국어 크게 보기에서도 중국어 원문은 저장됩니다. 내보내기에는 원문과 번역이 모두 포함됩니다.") }
+                } header: { Text("화면") } footer: { Text("한국어 크게 보기에서도 발화 원문은 저장됩니다. 내보내기에는 원문과 번역이 모두 포함됩니다.") }
                 Section {
                     Toggle("Tailscale 원음 자동 백업", isOn: $hostSyncEnabled)
                         .onChange(of: hostSyncEnabled) { _, _ in hostSync.retry() }

@@ -40,6 +40,8 @@ def validate(payload):
     if payload.get('version') != 1 or not finite(payload.get('revision'), 0, 1e12):
         raise ValueError('invalid version or revision')
     m = payload['meeting']
+    if m.get('sourceLanguage') not in (None, 'zh', 'fr-CA', 'auto'):
+        raise ValueError('unsupported meeting language')
     if str(uuid.UUID(m['id'])).upper() != m['id']:
         raise ValueError('invalid meeting id')
     if not isinstance(m['title'], str) or len(m['title']) > 1000 or not isinstance(m['notes'], str) or len(m['notes']) > 100000:

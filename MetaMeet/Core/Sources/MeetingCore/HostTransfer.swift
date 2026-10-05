@@ -18,11 +18,13 @@ public struct TransferMeeting: Codable, Equatable, Sendable {
     public var events: [String]
     public var notes: String
     public var chunks: [TransferChunk]
+    public var sourceLanguage: String?
     public init(_ meeting: Meeting) {
         id = meeting.id; title = meeting.title; created = meeting.created
         // A stop callback may still have a final open chunk. Do not finalize early.
         ended = meeting.chunks.contains { $0.state == .recording } ? nil : meeting.ended
         events = meeting.events; notes = meeting.notes
+        sourceLanguage = meeting.sourceLanguage
         chunks = meeting.chunks.filter { $0.state != .recording && $0.duration > 0 }.sorted { $0.id < $1.id }.map(TransferChunk.init)
     }
 }

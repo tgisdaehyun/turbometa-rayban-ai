@@ -31,11 +31,16 @@ public struct Meeting: Codable, Identifiable, Sendable {
     public var chunks: [AudioChunk] = []
     public var events: [String] = []
     public var notes = ""
-    public init(title: String) { self.title = title }
+    // Optional for compatibility with meetings saved before language selection existed.
+    public var sourceLanguage: String?
+    public var language: MeetingLanguage { MeetingLanguage.resolve(sourceLanguage) }
+    public init(title: String, language: MeetingLanguage = .mandarin) {
+        self.title = title; self.sourceLanguage = language.rawValue
+    }
     public var pending: Int { chunks.filter { $0.state != .complete }.count }
     public var duration: Double { chunks.map { $0.start + $0.duration }.max() ?? 0 }
     public var markdown: String {
-        var lines = ["# \(title)", "", "\(created.formatted())", "", "중국어 등 발화 원문 · 한국어 번역", "화자 표시는 각 녹음 구간 안에서만 구분합니다. 타임스탬프는 AI 추정값입니다.", ""]
+        var lines = ["# \(title)", "", "\(created.formatted())", "", "회의 언어: \(language.title) · 발화 원문 + 한국어 번역", "화자 표시는 각 녹음 구간 안에서만 구분합니다. 타임스탬프는 AI 추정값입니다.", ""]
         if !notes.isEmpty { lines += ["## 메모", notes, ""] }
         for chunk in chunks.sorted(by: { $0.id < $1.id }) {
             if chunk.state != .complete { lines += ["> \(Self.timestamp(chunk.start)) · 전사 미완료: \(chunk.error ?? chunk.state.rawValue)", ""] }

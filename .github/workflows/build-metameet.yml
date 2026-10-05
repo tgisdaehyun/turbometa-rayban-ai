@@ -1,7 +1,7 @@
 name: Build MetaMeet
 on:
   push:
-    branches: ['feat/metameet-transcription', 'feat/metameet-trip-reliability']
+    branches: ['feat/metameet-transcription', 'feat/metameet-trip-reliability', 'feat/metameet-quebec-french']
     paths: ['MetaMeet/**', '.github/workflows/build-metameet.yml']
   workflow_dispatch:
 permissions:
@@ -51,6 +51,10 @@ jobs:
           xcrun simctl launch "$DEVICE" com.rsnav.metameet --preview -viewMode bilingual
           sleep 10
           xcrun simctl io "$DEVICE" screenshot artifacts/MetaMeet-bilingual.png
+          xcrun simctl terminate "$DEVICE" com.rsnav.metameet
+          xcrun simctl launch "$DEVICE" com.rsnav.metameet --preview -viewMode bilingual -meetingLanguage fr-CA
+          sleep 4
+          xcrun simctl io "$DEVICE" screenshot artifacts/MetaMeet-quebec.png
       - name: Build unsigned iPhone app
         run: xcodebuild -project MetaMeet/MetaMeet.xcodeproj -scheme MetaMeet -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build-ios CODE_SIGN_IDENTITY='' CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO build
       - name: Package IPA
