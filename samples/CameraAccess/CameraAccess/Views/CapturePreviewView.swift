@@ -22,13 +22,21 @@ import SwiftUI
 struct CapturePreviewView: View {
   let preview: CapturePreview
   let onDismiss: () -> Void
+  var onSavePhoto: ((UIImage) async -> Bool)? = nil
 
   @State private var player: AVPlayer?
   @State private var showShareSheet = false
+  @State private var isSavingPhoto = false
+  @State private var didSavePhoto = false
 
-  init(preview: CapturePreview, onDismiss: @escaping () -> Void) {
+  init(
+    preview: CapturePreview,
+    onDismiss: @escaping () -> Void,
+    onSavePhoto: ((UIImage) async -> Bool)? = nil
+  ) {
     self.preview = preview
     self.onDismiss = onDismiss
+    self.onSavePhoto = onSavePhoto
     if case .video(let url) = preview {
       _player = State(initialValue: AVPlayer(url: url))
     }
@@ -47,10 +55,28 @@ struct CapturePreviewView: View {
           .clipShape(RoundedRectangle(cornerRadius: 12))
           .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 5)
 
-        CircleButton(icon: "square.and.arrow.up", text: "Share") {
-          showShareSheet = true
+        HStack(spacing: 24) {
+          if case .photo(let image) = preview, let onSavePhoto {
+            CircleButton(
+              icon: didSavePhoto ? "checkmark" : "square.and.arrow.down",
+              text: didSavePhoto ? "Saved" : (isSavingPhoto ? "Saving…" : "Save")
+            ) {
+              guard !isSavingPhoto, !didSavePhoto else { return }
+              isSavingPhoto = true
+              Task {
+                let saved = await onSavePhoto(image)
+                isSavingPhoto = false
+                if saved { didSavePhoto = true }
+              }
+            }
+            .accessibilityIdentifier("save_photo_button")
+          }
+
+          CircleButton(icon: "square.and.arrow.up", text: "Share") {
+            showShareSheet = true
+          }
+          .accessibilityIdentifier("share_button")
         }
-        .accessibilityIdentifier("share_button")
       }
       .padding()
 

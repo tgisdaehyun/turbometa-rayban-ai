@@ -183,6 +183,33 @@ final class ViewModelIntegrationTests: XCTestCase {
     XCTAssertFalse(viewModel.hasSession)
   }
 
+  func testStandaloneHDPhotoCaptureFlow() async throws {
+    guard let device = mockDevice else {
+      XCTFail("Mock device should be available")
+      return
+    }
+    guard let imageURL = Bundle.main.url(forResource: "plant", withExtension: "png") else {
+      XCTFail("Test image resource not found")
+      return
+    }
+    device.services.cameraCapture.setCapturedPhoto(fileURL: imageURL)
+
+    let viewModel = CameraViewModel(wearables: Wearables.shared)
+    self.viewModel = viewModel
+
+    await observeUntil(timeout: 5) { viewModel.hasActiveDevice }
+    viewModel.startSession()
+    await observeUntil(timeout: 5) { viewModel.isSessionActive }
+
+    let captured = await viewModel.captureHDPhotoForTesting()
+    XCTAssertNotNil(captured)
+    XCTAssertGreaterThan(captured?.imageData.count ?? 0, 0)
+    XCTAssertFalse(viewModel.isCapturingHDPhoto)
+
+    viewModel.endSession()
+    await observeUntil(timeout: 5) { !viewModel.hasSession }
+  }
+
   // MARK: - Pause/Resume Flow Tests
 
   func testStreamPausedViaSingleTapKeepsPreviewVisible() async throws {

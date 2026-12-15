@@ -3,6 +3,14 @@ name: Build MetaRec iOS IPA
 on:
   workflow_dispatch:
     inputs:
+      bundle_id:
+        description: "iOS Bundle Identifier matching your App Store Connect / Apple Developer App ID."
+        required: false
+        default: "Com.rsnav.metarec"
+      team_id:
+        description: "10-char Apple Developer Team ID (written to MWDAT/TeamID). Optional with Developer Mode."
+        required: false
+        default: "6J7ZG6DW79"
       meta_app_id:
         description: "MWDAT/MetaAppID from Wearables Developer Center. Optional with Developer Mode on in the Meta AI app."
         required: false
@@ -81,13 +89,17 @@ jobs:
             -only-testing:CameraAccessTests/ViewModelIntegrationTests/testBackgroundRecordingKeepsStartedSession \
             -only-testing:CameraAccessTests/ViewModelIntegrationTests/testBackgroundPreviewEndsStartedSession \
             -only-testing:CameraAccessTests/ViewModelIntegrationTests/testSuspendedPreviewStillWritesHEVCAndResumesOnKeyframe \
+            -only-testing:CameraAccessTests/ViewModelIntegrationTests/testStandaloneHDPhotoCaptureFlow \
             CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM="METARECTST" META_APP_ID=0
 
       - name: Build MetaRec (unsigned)
         working-directory: ${{ env.PROJECT_DIR }}
         env:
+          BUNDLE_ID: ${{ github.event.inputs.bundle_id || 'Com.rsnav.metarec' }}
+          TEAM_ID: ${{ github.event.inputs.team_id || '6J7ZG6DW79' }}
           META_APP_ID: ${{ github.event.inputs.meta_app_id }}
           CLIENT_TOKEN: ${{ github.event.inputs.client_token }}
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           xcodebuild build \
                      -project CameraAccess.xcodeproj \
@@ -98,8 +110,9 @@ jobs:
                      CODE_SIGN_IDENTITY="" \
                      CODE_SIGNING_REQUIRED=NO \
                      CODE_SIGNING_ALLOWED=NO \
-                     DEVELOPMENT_TEAM="" \
-                     PRODUCT_BUNDLE_IDENTIFIER="com.smartview.metarec" \
+                     DEVELOPMENT_TEAM="$TEAM_ID" \
+                     PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
+                     CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
                      META_APP_ID="$META_APP_ID" \
                      CLIENT_TOKEN="$CLIENT_TOKEN"
 
@@ -134,11 +147,12 @@ jobs:
           name: MetaRec iOS IPA Build #${{ github.run_number }}
           target_commitish: ${{ github.sha }}
           body: |
-            MetaRec personal iOS build (Meta DAT SDK 0.8.0).
+            MetaRec personal iOS build (Meta DAT SDK 1.1.1).
+            Includes standalone full-resolution photo capture (Camera.photo), live HEVC streaming (500 kbps cap fixed in 1.1.1), and background video recording.
             Keeps active recording sessions when the app enters the background or the phone locks.
             Suspends preview decoding while inactive and resumes it from a keyframe when active again.
-            HEVC video and optional microphone audio are saved to Photos when recording stops.
-            Unsigned IPA: install with Sideloadly or SideStore on iOS 17.2+.
+            Photos and HEVC videos with optional microphone audio are saved to Photos.
+            Unsigned IPA: install with Sideloadly, SideStore, or TestFlight on iOS 17.2+.
             Real-device locked-screen duration and wireless stability still require verification.
           files: MetaRec.ipa
         env:

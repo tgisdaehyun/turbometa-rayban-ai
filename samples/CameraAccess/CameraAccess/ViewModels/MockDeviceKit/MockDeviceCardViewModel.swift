@@ -99,7 +99,7 @@ final class MockDeviceCardViewModel {
         self.showCameraPermissionAlert = true
         return
       }
-      await device.services.camera.setCameraFeed(cameraFacing: facing)
+      device.services.camera.setCameraFeed(cameraFacing: facing)
       self.cameraSource = facing
       self.hasCameraFeed = false
     }
@@ -119,6 +119,7 @@ final class MockDeviceCardViewModel {
 
   func selectImage(from url: URL) {
     device.services.camera.setCapturedImage(fileURL: url)
+    device.services.cameraCapture.setCapturedPhoto(fileURL: url)
     hasCapturedImage = true
   }
 }

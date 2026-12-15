@@ -53,7 +53,8 @@ struct CameraView: View {
       if let preview = viewModel.activePreview {
         CapturePreviewView(
           preview: preview,
-          onDismiss: { viewModel.dismissCapturePreview() }
+          onDismiss: { viewModel.dismissCapturePreview() },
+          onSavePhoto: { image in await viewModel.saveImageToPhotos(image) }
         )
         .transition(.opacity)
         .zIndex(1)
@@ -228,6 +229,9 @@ struct CameraView: View {
       VStack(alignment: .leading, spacing: 6) {
         statusChip(label: "Session", value: viewModel.sessionStateText, active: viewModel.isSessionActive, present: viewModel.hasSession)
         statusChip(label: "Stream", value: viewModel.streamStateText, active: viewModel.isStreaming, present: viewModel.hasStream)
+        if let deviceStatus = viewModel.deviceStatusText {
+          statusChip(label: "Glasses", value: deviceStatus, active: viewModel.hasActiveDevice, present: viewModel.hasActiveDevice)
+        }
       }
 
       Spacer()
@@ -291,7 +295,14 @@ struct CameraView: View {
       if isUpdateRequired {
         updateControls
       } else {
-        oneTapRecordButton
+        HStack(spacing: 12) {
+          oneTapHDPhotoButton
+          oneTapRecordButton
+        }
+        if let progress = viewModel.photoTransferProgress {
+          ProgressView(value: progress)
+            .tint(.white)
+        }
         if let status = viewModel.oneTapStatus {
           Text(status)
             .font(.system(size: 13, weight: .medium))
@@ -398,6 +409,39 @@ struct CameraView: View {
     .accessibilityIdentifier(viewModel.hasSession ? "end_session_button" : "start_session_button")
   }
 
+  /// One-tap standalone full-resolution photo via SDK 1.0+ `Camera.photo`.
+  /// Automatically saves original image data straight to Photos.
+  private var oneTapHDPhotoButton: some View {
+    Button {
+      Task { await viewModel.oneTapHDPhoto() }
+    } label: {
+      HStack(spacing: 8) {
+        if viewModel.isCapturingHDPhoto {
+          ProgressView().tint(.white)
+        } else {
+          Image(systemName: "camera.aperture")
+            .font(.system(size: 18, weight: .semibold))
+        }
+        Text(viewModel.isCapturingHDPhoto ? "Capturing…" : "HD Photo")
+          .font(.system(size: 16, weight: .bold))
+          .lineLimit(1)
+          .minimumScaleFactor(0.85)
+      }
+      .foregroundStyle(.white)
+      .frame(maxWidth: .infinity)
+      .frame(height: 60)
+      .background(Capsule().fill(.ultraThinMaterial))
+    }
+    .accessibilityIdentifier("one_tap_hd_photo_button")
+    .disabled(oneTapHDPhotoDisabled)
+    .opacity(oneTapHDPhotoDisabled ? 0.4 : 1)
+  }
+
+  private var oneTapHDPhotoDisabled: Bool {
+    if viewModel.isRecording || viewModel.isOneTapBusy || viewModel.isCapturingHDPhoto { return true }
+    return !viewModel.hasActiveDevice && !viewModel.hasSession
+  }
+
   /// One-tap Record/Stop: starts the session and the stream itself, records, and
   /// saves the clip to Photos on stop. The step-by-step controls below stay for
   /// photos, mic and manual control.
@@ -433,7 +477,7 @@ struct CameraView: View {
 
   private var oneTapDisabled: Bool {
     if viewModel.isRecording { return false }
-    if viewModel.isOneTapBusy { return true }
+    if viewModel.isOneTapBusy || viewModel.isCapturingHDPhoto { return true }
     return !viewModel.hasActiveDevice && !viewModel.hasSession
   }
 
