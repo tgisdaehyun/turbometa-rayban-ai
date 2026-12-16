@@ -37,9 +37,9 @@ final class ViewModelIntegrationTests: XCTestCase {
     mockDevice = pairedMockDevice
     cameraKit = pairedMockDevice.services.camera
 
-    // Power on and unfold the device to make it available
+    // Power on and don the device to make it available for session start.
     pairedMockDevice.powerOn()
-    pairedMockDevice.unfold()
+    pairedMockDevice.don()
 
     // Wait for device to be available in Wearables
     try await Task.sleep(nanoseconds: 1_000_000_000)
