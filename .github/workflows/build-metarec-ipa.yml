@@ -19,6 +19,10 @@ on:
         description: "MWDAT/ClientToken from Wearables Developer Center. Optional with Developer Mode on."
         required: false
         default: ""
+      runner:
+        description: "GitHub-hosted macOS runner label (macos-26-intel avoids arm64 queue congestion)."
+        required: false
+        default: "macos-26-intel"
   push:
     branches:
       - metarec
@@ -30,9 +34,9 @@ env:
 
 jobs:
   build:
-    # The 0.9.0 sample needs Xcode 26.4+ / Swift 6.3; the macos-15 image tops
-    # out at Xcode 26.3, so use the macos-26 image.
-    runs-on: macos-26
+    # Needs Xcode 26.4+ / Swift 6.3+. Default to macos-26-intel (Xcode 26.6)
+    # because the macos-26 arm64 pool frequently hits capacity timeouts.
+    runs-on: ${{ github.event.inputs.runner || 'macos-26-intel' }}
     permissions:
       contents: write
     steps:
