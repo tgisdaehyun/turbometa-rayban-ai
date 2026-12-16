@@ -8,6 +8,7 @@
 
 @testable import CameraAccess
 import AVFoundation
+import CoreMedia
 import Foundation
 import MWDATCamera
 import MWDATCore
@@ -47,7 +48,7 @@ final class ViewModelIntegrationTests: XCTestCase {
   override func tearDown() async throws {
     viewModel?.endSession()
     viewModel = nil
-    MockDeviceKit.shared.disable()
+    await MockDeviceKit.shared.disable()
     mockDevice = nil
     cameraKit = nil
     try await super.tearDown()

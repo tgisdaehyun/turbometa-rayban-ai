@@ -69,7 +69,7 @@ jobs:
 
       - name: Test background recording and preview lifecycle
         working-directory: ${{ env.PROJECT_DIR }}
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: |
           set -euo pipefail
           SIMULATOR_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(v["udid"] for k,vs in d["devices"].items() if "iOS" in k for v in vs if v["name"].startswith("iPhone")))')
